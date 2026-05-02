@@ -5,14 +5,13 @@ Demonstrates how to connect an agent to external tool servers using MCP:
 
   1. MCPStreamableHTTPTool  – connects to an MCP server over HTTP
      (example: Microsoft Learn docs)
-  2. MCPStdioTool           – launches a local MCP server as a child process
-     (example: Playwright browser automation)
-  3. Mixing MCP tools with regular Python function tools in the same agent
+  2. Mixing MCP tools with regular Python function tools in the same agent
+  3. Additional MCP tools (Playwright, GitHub, Filesystem, etc.) are included
+     as commented-out examples you can enable
 
 Usage:
   1. Copy .env.template to .env and fill in your values.
-  2. For the Playwright MCP tool, ensure Node.js and npx are available.
-  3. Run:  python sample3_mcp_tools.py
+  2. Run:  python sample3_mcp_tools.py
 """
 
 import asyncio
@@ -38,15 +37,52 @@ def create_mcp_tools() -> list:
             url="https://learn.microsoft.com/api/mcp",
             load_prompts=False,  # we only need tools, not prompts
         ),
+        # ── More MCP tools you can plug in ────────────────────────
+        # Uncomment any of these to add them to the agent.
         # Stdio-based MCP server – Playwright browser automation
         # Requires Node.js + npx on the PATH.
-        MCPStdioTool(
-            name="Playwright",
-            description="Provides browser automation capabilities using Playwright for navigating web pages and extracting content.",
-            command="npx",
-            args=["-y", "@playwright/mcp@latest"],
-            load_prompts=False,
-        ),
+        # MCPStdioTool(
+        #     name="Playwright",
+        #     description="Provides browser automation capabilities using Playwright for navigating web pages and extracting content.",
+        #     command="npx",
+        #     args=["-y", "@playwright/mcp@latest"],
+        #     load_prompts=False,
+        # ),
+        #
+        # GitHub MCP server – search repos, issues, PRs, code
+        # MCPStreamableHTTPTool(
+        #     name="GitHub",
+        #     description="Search GitHub repositories, issues, pull requests, and code.",
+        #     url="https://api.githubcopilot.com/mcp/",
+        #     load_prompts=False,
+        # ),
+        #
+        # Filesystem MCP server – read/write local files
+        # MCPStdioTool(
+        #     name="Filesystem",
+        #     description="Read, write, and list files on the local filesystem.",
+        #     command="npx",
+        #     args=["-y", "@modelcontextprotocol/server-filesystem", os.getcwd()],
+        #     load_prompts=False,
+        # ),
+        #
+        # SQLite MCP server – query local SQLite databases
+        # MCPStdioTool(
+        #     name="SQLite",
+        #     description="Run SQL queries against a local SQLite database.",
+        #     command="npx",
+        #     args=["-y", "@modelcontextprotocol/server-sqlite", "path/to/your.db"],
+        #     load_prompts=False,
+        # ),
+        #
+        # Fetch MCP server – retrieve and convert web pages to markdown
+        # MCPStdioTool(
+        #     name="Fetch",
+        #     description="Fetch web pages and convert them to markdown for the agent to read.",
+        #     command="npx",
+        #     args=["-y", "@modelcontextprotocol/server-fetch"],
+        #     load_prompts=False,
+        # ),
     ]
 
 
@@ -87,9 +123,8 @@ async def main() -> None:
         client=client,
         name="MCPToolAgent",
         instructions=(
-            "You are a research assistant. You can search Microsoft Learn docs, "
-            "automate a browser with Playwright, and summarize text. "
-            "Use the right tool for each task."
+            "You are a research assistant. You can search Microsoft Learn docs "
+            "and summarize text. Use the right tool for each task."
         ),
         tools=all_tools,
     ) as agent:

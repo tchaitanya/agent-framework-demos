@@ -11,6 +11,7 @@ Each agent in DevUI matches one of the standalone sample files:
   - Sample 4: Middleware Agent       (logging, input guard, output redaction, tool audit)
   - Sample 6: Token Metrics Agent   (token usage tracking for cost optimization)
   - Sample 7: Memory Agent          (pluggable context provider)
+  - Sample 8: Handoff Agent         (coordinator delegates to specialist agents)
 
 Sample 5 (multi-provider) is best demoed from the terminal because it
 showcases provider swapping by changing the client constructor.
@@ -443,6 +444,141 @@ memory_agent = Agent(
 
 
 # ═══════════════════════════════════════════════════════════════════
+#  AGENT 8 — Handoff / Multi-Agent Delegation (Sample 8)
+# ═══════════════════════════════════════════════════════════════════
+def handoff_get_weather(
+    location: Annotated[str, "City or region to look up, e.g. 'Seattle'."],
+) -> str:
+    """Get the current weather for a given location (mock data)."""
+    import random
+    conditions = ["sunny", "partly cloudy", "rainy", "windy", "snowy"]
+    temp = random.randint(-5, 35)
+    cond = random.choice(conditions)
+    return f"Weather in {location}: {cond}, {temp}°C"
+
+
+def handoff_get_forecast(
+    location: Annotated[str, "City or region to get the forecast for."],
+    days: Annotated[int, "Number of days for the forecast (1-7)."] = 3,
+) -> str:
+    """Get a multi-day weather forecast for a location (mock data)."""
+    import random
+    conditions = ["sunny", "partly cloudy", "rainy", "windy", "snowy"]
+    lines = []
+    for day in range(1, min(days, 7) + 1):
+        temp = random.randint(-5, 35)
+        cond = random.choice(conditions)
+        lines.append(f"  Day {day}: {cond}, {temp}°C")
+    return f"Forecast for {location}:\n" + "\n".join(lines)
+
+
+def handoff_calculate(
+    expression: Annotated[str, "A simple arithmetic expression, e.g. '2 + 3 * 4'."],
+) -> str:
+    """Evaluate a simple arithmetic expression and return the result."""
+    allowed = set("0123456789+-*/.() ")
+    if not all(ch in allowed for ch in expression):
+        return "Error: only digits and +, -, *, /, (, ) are allowed."
+    try:
+        result = eval(expression)  # noqa: S307
+        return f"{expression} = {result}"
+    except Exception as exc:
+        return f"Error evaluating expression: {exc}"
+
+
+def handoff_recommend_destination(
+    interest: Annotated[str, "Travel interest, e.g. 'beach', 'mountains', 'city'."],
+) -> str:
+    """Recommend travel destinations based on interest (mock data)."""
+    recommendations = {
+        "beach": "Top picks: Maldives, Bali, Cancún, Maui, Algarve.",
+        "mountains": "Top picks: Swiss Alps, Patagonia, Banff, Dolomites, Nepal.",
+        "city": "Top picks: Tokyo, Paris, New York, Istanbul, Barcelona.",
+        "adventure": "Top picks: New Zealand, Iceland, Costa Rica, Namibia, Peru.",
+        "culture": "Top picks: Kyoto, Rome, Marrakech, Cusco, Athens.",
+    }
+    return recommendations.get(
+        interest.lower(),
+        f"Great interest! Consider exploring: Lisbon, Cape Town, or Queenstown for '{interest}'.",
+    )
+
+
+def handoff_estimate_budget(
+    destination: Annotated[str, "Travel destination city or country."],
+    days: Annotated[int, "Number of days for the trip."],
+) -> str:
+    """Estimate a travel budget for a destination (mock data)."""
+    daily_costs = {
+        "maldives": 300, "bali": 80, "cancún": 150, "paris": 200,
+        "tokyo": 180, "new york": 250, "rome": 160, "iceland": 220,
+    }
+    cost = daily_costs.get(destination.lower(), 150)
+    total = cost * days
+    return f"Estimated budget for {days} days in {destination}: ${total} (${cost}/day)"
+
+
+_weather_specialist = Agent(
+    client=client,
+    name="WeatherSpecialist",
+    description="Specialist for weather queries — current conditions and forecasts.",
+    instructions=(
+        "You are a weather specialist. Use your tools to answer weather-related "
+        "questions. Provide clear, concise weather information."
+    ),
+    tools=[handoff_get_weather, handoff_get_forecast],
+)
+
+_math_specialist = Agent(
+    client=client,
+    name="MathSpecialist",
+    description="Specialist for math — arithmetic calculations.",
+    instructions=(
+        "You are a math specialist. Use your tools to perform calculations. "
+        "Show your work clearly and provide precise results."
+    ),
+    tools=[handoff_calculate],
+)
+
+_travel_specialist = Agent(
+    client=client,
+    name="TravelSpecialist",
+    description="Specialist for travel — destination recommendations and budget estimates.",
+    instructions=(
+        "You are a travel planning specialist. Use your tools to recommend "
+        "destinations and estimate budgets. Be enthusiastic and helpful."
+    ),
+    tools=[handoff_recommend_destination, handoff_estimate_budget],
+)
+
+handoff_agent = Agent(
+    client=client,
+    name="8-handoff-agent",
+    description="Coordinator agent that hands off queries to specialist agents (weather, math, travel). Ask anything across domains.",
+    instructions=(
+        "You are a helpful coordinator. You do NOT answer questions directly. "
+        "Instead, you delegate to the right specialist:\n"
+        "  - Weather questions → WeatherSpecialist\n"
+        "  - Math/calculation questions → MathSpecialist\n"
+        "  - Travel questions → TravelSpecialist\n\n"
+        "Always use the appropriate specialist tool. After receiving the "
+        "specialist's response, relay it to the user with a brief note about "
+        "which specialist handled it."
+    ),
+    tools=[
+        _weather_specialist.as_tool(
+            description="Hand off weather-related queries (current conditions, forecasts) to the weather specialist.",
+        ),
+        _math_specialist.as_tool(
+            description="Hand off math queries (calculations) to the math specialist.",
+        ),
+        _travel_specialist.as_tool(
+            description="Hand off travel queries (destination recommendations, budget estimates) to the travel specialist.",
+        ),
+    ],
+)
+
+
+# ═══════════════════════════════════════════════════════════════════
 #  LAUNCH DEVUI
 # ═══════════════════════════════════════════════════════════════════
 def main():
@@ -456,6 +592,7 @@ def main():
         middleware_agent,
         token_metrics_agent,
         memory_agent,
+        handoff_agent,
     ]
 
     logger.info("=" * 60)
