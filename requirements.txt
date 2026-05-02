@@ -1,0 +1,25 @@
+# Microsoft Agent Framework (GA)
+agent-framework-core>=1.2.0
+agent-framework-foundry>=1.2.0
+agent-framework-openai>=1.2.0
+
+# Anthropic provider (sample 5)
+agent-framework-anthropic
+
+# DevUI (web chat interface)
+agent-framework-devui
+
+# Authentication
+azure-identity
+
+# Load env vars from .env
+python-dotenv
+
+# MCP tools (sample 3)
+mcp
+
+# Observability (sample 7)
+opentelemetry-api
+opentelemetry-sdk
+
+
